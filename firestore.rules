@@ -1,0 +1,89 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function isGuest() { return request.auth.token.firebase.sign_in_provider == 'anonymous'; }
+    function admin() { return signedIn() && exists(/databases/$(db)/documents/admins/$(request.auth.uid)); }
+    function guestsOpen() {
+      return !exists(/databases/$(db)/documents/settings/site)
+        || get(/databases/$(db)/documents/settings/site).data.get('guests', true) == true;
+    }
+    function canPost() { return signedIn() && (!isGuest() || guestsOpen()); }
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function lst(v, max) { return v is list && v.size() <= max; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function adminReview() {
+      return admin() && changed().hasOnly(['status','note'])
+        && request.resource.data.status in ['published','hidden','review'] && str(request.resource.data.note, 0, 1000);
+    }
+    function newPost(d) { return canPost() && isMe(d.uid) && d.status == 'published' && d.note == '' && d.createdAt == request.time; }
+
+    // מנהלים מוסיפים רק ידנית, ב-Firebase Console
+    match /admins/{uid} {
+      allow get: if isMe(uid);
+      allow write: if false;
+    }
+
+    match /settings/{id} {
+      allow get: if true;
+      allow write: if admin();
+    }
+
+    function validShare(d) {
+      return d.keys().hasOnly(['uid','name','type','spaces','title','body','link','paid','status','note','createdAt'])
+        && d.keys().hasAll(['uid','name','type','spaces','title','body','link','paid','status','note','createdAt'])
+        && d.type in ['dream','idea','knowledge','invite','heart','experience','source','inspiration']
+        && str(d.name, 1, 60) && str(d.title, 1, 120) && str(d.body, 1, 6000)
+        && str(d.link, 0, 500) && (d.link == '' || d.link.matches('https?://.+'))
+        && lst(d.spaces, 12) && d.paid is bool;
+    }
+    match /shares/{id} {
+      allow read: if resource.data.status == 'published' || isMe(resource.data.uid) || admin();
+      allow create: if newPost(request.resource.data) && validShare(request.resource.data);
+      // כותב שעורך שיתוף מוסתר לא מחזיר אותו לאתר לבד, אלא שולח לבדיקה
+      allow update: if adminReview()
+        || (canPost() && isMe(resource.data.uid) && validShare(request.resource.data)
+          && request.resource.data.status == (resource.data.status == 'published' ? 'published' : 'review')
+          && changed().hasOnly(['name','spaces','title','body','link','paid','status']));
+      allow delete: if isMe(resource.data.uid) || admin();
+    }
+
+    match /comments/{id} {
+      allow read: if resource.data.status == 'published' || isMe(resource.data.uid) || admin();
+      allow create: if newPost(request.resource.data)
+        && request.resource.data.keys().hasOnly(['uid','name','shareId','body','status','note','createdAt'])
+        && str(request.resource.data.name, 1, 60) && str(request.resource.data.body, 1, 3000) && str(request.resource.data.shareId, 1, 60)
+        && get(/databases/$(db)/documents/shares/$(request.resource.data.shareId)).data.status == 'published';
+      allow update: if adminReview();
+      allow delete: if isMe(resource.data.uid) || admin();
+    }
+
+    // דיווח אחד לכל אדם על כל פריט, גלוי רק למנהלים
+    match /reports/{id} {
+      allow read, delete: if admin();
+      allow create: if canPost() && isMe(request.resource.data.uid)
+        && id == request.auth.uid + '_' + request.resource.data.targetId
+        && request.resource.data.keys().hasOnly(['uid','kind','targetId','reason','createdAt'])
+        && request.resource.data.kind in ['shares','comments']
+        && str(request.resource.data.targetId, 1, 60) && str(request.resource.data.reason, 0, 500)
+        && request.resource.data.createdAt == request.time;
+    }
+
+    function validMeet(d) {
+      return d.keys().hasOnly(['uid','name','contact','intent','format','size','times','place','spaces','question','status','updatedAt'])
+        && d.keys().hasAll(['uid','name','contact','intent','format','size','times','place','spaces','question','status','updatedAt'])
+        && str(d.name, 1, 60) && str(d.contact, 1, 120) && str(d.place, 0, 120) && str(d.question, 0, 1000)
+        && lst(d.intent, 5) && lst(d.format, 5) && lst(d.size, 5) && lst(d.times, 8) && lst(d.spaces, 12)
+        && d.status == 'new' && d.updatedAt == request.time;
+    }
+    // העדפות מפגש ופרטי קשר: רק האדם עצמו והמנהלים, ורק לרשומים
+    match /meets/{uid} {
+      allow get: if isMe(uid) || admin();
+      allow list: if admin();
+      allow create, update: if isMe(uid) && !isGuest() && request.resource.data.uid == uid && validMeet(request.resource.data);
+      allow update: if admin() && changed().hasOnly(['status']) && request.resource.data.status in ['new','connected'];
+      allow delete: if isMe(uid) || admin();
+    }
+  }
+}
