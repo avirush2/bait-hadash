@@ -372,7 +372,7 @@ function adminTexts() {
     })))), err, h('div', { class: 'row' }, save)];
 }
 
-const EMPTY = 'מי אנחנו? כל עוד זה ריק, החלק לא מופיע באתר';
+const EMPTY = 'פסקה נוספת, לא חובה';
 
 function adminSite() {
   const err = errorLine();
