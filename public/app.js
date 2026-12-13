@@ -258,8 +258,8 @@ async function talk(id) {
     } }, field('מה עולה בך?', body), field('איך לקרוא לך?', name), guestHint(), err, send)];
 }
 
-const about = () => [h('h1', {}, C.pages.about), Object.values(C.about).map((a, i) => h('details', { open: i === 0 }, h('summary', {}, a.t),
-  h('div', {}, [a.p1, a.p2].filter(Boolean).map(p => h('p', {}, p)), a.items && h('ol', {}, Object.values(a.items).map(x => h('li', {}, h('b', {}, x.t), h('br'), x.s)))))), h('div', { class: 'row' }, lnk(C.doors.salon.t, '#/salon', 'btn primary'))];
+const about = () => [h('h1', {}, C.pages.about), Object.values(C.about).filter(a => a.p1 || a.p2).map((a, i) => h('details', { open: i === 0 }, h('summary', {}, a.t),
+  h('div', {}, [a.p1, a.p2].filter(Boolean).map(p => h('p', {}, p))))), h('div', { class: 'row' }, lnk(C.doors.salon.t, '#/salon', 'btn primary'))];
 
 const needLogin = () => [h('h1', {}, 'צריך להיכנס'), btn('כניסה', async () => { if (await login()) render(); }, 'primary')];
 const STATUS = { published: 'מופיע באתר', hidden: 'לא מופיע כרגע. נשמח לדבר', review: 'מחכה לבדיקה של צוות הבית', pending: 'לא מופיע כרגע', talk: 'לא מופיע כרגע. נשמח לדבר' };
@@ -354,9 +354,11 @@ function adminTexts() {
   return [h('p', {}, 'משנים ולוחצים שמירה. מי שמשאיר שדה ריק מקבל בחזרה את הנוסח המקורי.'),
     Object.entries(GROUPS).map(([g, title]) => h('details', { class: 'edit' }, h('summary', {}, title), h('div', {}, Object.entries(DEFAULTS).filter(([p]) => p.startsWith(g + '.')).map(([p, original]) => {
       const v = settings.texts[p] || original;
-      return inputs[p] = h('textarea', { maxlength: 2000, rows: Math.ceil(v.length / 70), 'aria-label': original, value: v });
+      return inputs[p] = h('textarea', { maxlength: 2000, rows: Math.ceil(v.length / 70) || 3, 'aria-label': original || EMPTY, placeholder: original ? '' : EMPTY, value: v });
     })))), err, h('div', { class: 'row' }, save)];
 }
+
+const EMPTY = 'מי אנחנו? כל עוד זה ריק, החלק לא מופיע באתר';
 
 function adminSite() {
   const err = errorLine();
