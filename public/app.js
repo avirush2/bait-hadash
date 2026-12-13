@@ -258,8 +258,22 @@ async function talk(id) {
     } }, field('מה עולה בך?', body), field('איך לקרוא לך?', name), guestHint(), err, send)];
 }
 
+// שורה שמתחילה ב"- " או "* " היא פריט ברשימה, ו-**מילים** מודגשות
+const bold = s => s.split(/\*\*(.+?)\*\*/).map((x, i) => i % 2 ? h('b', {}, x) : x);
+function rich(text) {
+  const out = [];
+  let ul = null;
+  for (const line of text.split('\n').map(x => x.trim()).filter(Boolean)) {
+    const item = line.match(/^[-*•]\s+(.+)/);
+    if (!item) { ul = null; out.push(h('p', {}, bold(line))); continue; }
+    if (!ul) out.push(ul = h('ul', {}));
+    ul.append(h('li', {}, bold(item[1])));
+  }
+  return out;
+}
+
 const about = () => [h('h1', {}, C.pages.about), Object.values(C.about).filter(a => a.p1 || a.p2).map((a, i) => h('details', { open: i === 0 }, h('summary', {}, a.t),
-  h('div', {}, [a.p1, a.p2].filter(Boolean).map(p => h('p', {}, p))))), h('div', { class: 'row' }, lnk(C.doors.salon.t, '#/salon', 'btn primary'))];
+  h('div', {}, [a.p1, a.p2].filter(Boolean).flatMap(rich)))), h('div', { class: 'row' }, lnk(C.doors.salon.t, '#/salon', 'btn primary'))];
 
 const needLogin = () => [h('h1', {}, 'צריך להיכנס'), btn('כניסה', async () => { if (await login()) render(); }, 'primary')];
 const STATUS = { published: 'מופיע באתר', hidden: 'לא מופיע כרגע. נשמח לדבר', review: 'מחכה לבדיקה של צוות הבית', pending: 'לא מופיע כרגע', talk: 'לא מופיע כרגע. נשמח לדבר' };
