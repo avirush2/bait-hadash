@@ -100,10 +100,11 @@ const guestHint = () => !member() && settings.guests ? h('p', { class: 'hint' },
 /* ---------- מסכים ---------- */
 function intro() {
   const box = h('section', { class: 'intro' }), t = C.intro;
-  const screens = [[t.a1, t.a2, t.a3], [t.b1]];
+  // מסך לכל תנועה. ירידת שורה בטקסט היא נשימה: השורה הבאה עולה אחרי רגע
+  const screens = [t.a1, t.a2, t.a3, t.b1].map(x => x.split('\n').map(l => l.trim()).filter(Boolean));
   const finish = () => { localStorage.setItem('bait-seen', '1'); go('#/choose'); };
   const show = i => box.replaceChildren(
-    i === 1 ? h('h1', {}, t.title) : '',
+    i === screens.length - 1 ? h('h1', {}, t.title) : '',
     h('div', { class: 'say', 'aria-live': 'polite' }, screens[i].map(x => h('p', {}, x))),
     h('div', { class: 'row' }, btn('המשך', () => i + 1 < screens.length ? show(i + 1) : finish(), 'primary'), btn('דלג', finish, 'link')));
   show(0);

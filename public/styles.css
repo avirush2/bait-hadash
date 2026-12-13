@@ -22,7 +22,11 @@ button:hover,.btn:hover{border-color:var(--green)}
 :focus-visible{outline:3px solid var(--rose);outline-offset:2px}
 .intro{min-height:60vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
 .intro .say{font-size:clamp(22px,4vw,28px);line-height:1.6;max-width:26em}
-.say p,.intro h1{animation:rise 1s both}.say p:nth-child(2){animation-delay:.9s}.say p:nth-child(3){animation-delay:1.8s}
+.say p,.intro h1,.intro .row{animation:rise 1.8s both}
+.say p:nth-child(2){animation-delay:1.5s}.say p:nth-child(n+3){animation-delay:2.8s}
+.intro .row{animation-delay:1.4s}.say:has(p:nth-child(2))+.row{animation-delay:2.7s}
+.intro h1+.say p:nth-child(1){animation-delay:1.2s}.intro h1+.say p:nth-child(2){animation-delay:2.2s}
+.intro h1+.say p+p{margin-top:-.7em}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}}
 .row{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;margin-top:20px}
 .intro .row,.center{justify-content:center;text-align:center}
