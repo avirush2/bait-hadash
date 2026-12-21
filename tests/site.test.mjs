@@ -1,0 +1,19 @@
+// המסלולים העיקריים במצב הדגמה: שיתוף, שיחה, דיווח, מפגש, ניהול, ניסוחים
+import { cmd, js, shot, W, errs, BASE, finish } from './harness.mjs';
+await cmd('Page.navigate', { url: BASE+'?demo#/choose' }); await W(3000);
+await js(`window.confirm=()=>true;window.W=(ms=350)=>new Promise(r=>setTimeout(r,ms));window.G=async x=>{location.hash=x;await W()};window.T=()=>document.querySelector('main').innerText;
+window.B=async t=>{const b=[...document.querySelectorAll('dialog[open] button, main button, main a')].find(x=>x.textContent===t);if(!b)throw new Error('no '+t+' in '+T());b.click();await W(500)};
+window.F=(s,v)=>{const e=document.querySelector(s);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))};
+window.N=()=>[...document.querySelectorAll('main label.f')].find(l=>l.textContent.includes('איך לקרוא')).querySelector('input')`);
+await shot('choose.png');
+console.log('GUEST', await js(`const o={};await G('#/share/dream');F('main form label.f input','גינה');F('textarea','חלום');[...document.querySelectorAll('.chip')].find(x=>x.textContent==='תודעה וחזון').querySelector('input').click();o.nameBlank=N().value;N().value='רוח';await B('לפרסם');o.hash=location.hash.slice(0,7);window.ID=location.hash.slice(7);o.user=localStorage['demo-user'];F('main textarea','תגובה <i>x</i>');o.kept=N().value;await B('לשלוח');o.talk=T();await B('דיווח');F('dialog textarea','צורם');await B('לשלוח דיווח');o.rep=document.querySelector('dialog').innerText;await B('סגירה');await B('להיפגש סביב זה');o.meet=T();document.querySelector('.chip input').click();await B('המשך');o.format=T();await G('#/mine');o.mine=T();return JSON.stringify(o,null,1)`));
+console.log('ADMIN', await js(`const o={};await B('להירשם');await B('כניסה להדגמה');await G('#/admin');o.reports=T();await B('להסתיר ולהזמין לדבר');o.after=T().slice(-40);await G('#/salon');o.hidden=!T().includes('גינה');await G('#/admin/content');await B('להחזיר לאתר');await G('#/salon');o.back=T().includes('גינה');await G('#/library');o.notInLibrary=!T().includes('גינה');await G('#/admin/texts');o.fields=document.querySelectorAll('textarea').length;[...document.querySelectorAll('textarea')].find(x=>x.value==='לסלון הוירטואלי').value='ניסוח בדיקה';await B('לשמור את הניסוחים');o.saved=document.querySelector('.err').textContent;await G('#/choose');o.text=T().includes('ניסוח בדיקה');await G('#/admin/site');await B('לסגור');o.site=T();return JSON.stringify(o,null,1)`));
+console.log('MEMBER', await js(`const o={};await G('#/share/knowledge');F('main form label.f input','מוחמצים');F('textarea','ידע');N().value='ב';await B('לפרסם');o.lib=location.hash+T().includes('מוחמצים');await G('#/mine');await B('לערוך');F('main form label.f input','מוחמצים 2');await B('לשמור');o.edited=T().includes('מוחמצים 2');await B('למחוק');o.deleted=!T().includes('מוחמצים 2');await B('יציאה');await G('#/talk/'+ID);F('main textarea','x');N().value='y';await B('לשלוח');o.closedAsksLogin=!!document.querySelector('dialog[open]');o.textKept=document.querySelector('main textarea').value;await B('לא עכשיו');return JSON.stringify(o,null,1)`));
+await cmd('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
+console.log('MOBILE', await js(`const o={};for(const p of ['choose','share','salon','talk/'+ID,'meet','library']){await G('#/'+p);o[p.slice(0,8)]=document.documentElement.scrollWidth-innerWidth}await G('#/talk/'+ID);return JSON.stringify(o)`));
+await shot('talk.png');
+await js(`await G('#/salon');scrollTo(0,400);await W()`);await shot('salon.png');
+await cmd('Emulation.clearDeviceMetricsOverride');
+await cmd('Page.navigate', { url: BASE+'#/salon' }); await W(5000);
+console.log('LIVE', await js(`return document.querySelector('main').innerText.slice(0,60)+' demo-banner-hidden:'+document.getElementById('demo').hidden`));
+await finish();

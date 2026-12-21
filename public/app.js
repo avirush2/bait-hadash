@@ -1,60 +1,15 @@
 import { C, GROUPS, DEFAULTS, applyTexts } from './content.js';
 import { store, demo } from './store.js';
 import { reactionIcon } from './icons.js';
+import { h, btn, lnk, field, errorLine, label, day, keepName, nameInput, chips, run, isBusy, rich } from './ui.js';
 
 const $ = id => document.getElementById(id);
 const LIBRARY = ['knowledge', 'source'];
 const QUESTIONS = [{ key: 'intent', single: true }, { key: 'format' }, { key: 'size' }, { key: 'times' }, { key: 'place', text: true }, { key: 'spaces' }];
 const optsOf = key => key === 'spaces' ? C.spaces : C.questions[key].opts;
-let user = null, draft = {}, settings = { guests: true, texts: {} }, renderId = 0, busy = 0, current = '';
+let user = null, draft = {}, settings = { guests: true, texts: {} }, renderId = 0, current = '';
 
-function h(tag, props, ...kids) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(props || {})) {
-    if (v == null || v === false) continue;
-    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-    else if (k === 'value' || k === 'checked') el[k] = v;
-    else el.setAttribute(k, v === true ? '' : v);
-  }
-  el.append(...kids.flat(9).filter(x => x != null && x !== false));
-  return el;
-}
-const btn = (text, onclick, cls) => h('button', { type: 'button', class: cls, onclick }, text);
-const lnk = (text, href, cls = 'btn') => h('a', { href, class: cls }, text);
-const field = (label, el) => h('label', { class: 'f' }, h('span', {}, label), el);
-const errorLine = () => h('p', { class: 'err', role: 'alert' });
 const go = hash => { if (location.hash === hash) render(); else location.hash = hash; };
-const label = (map, ids) => (ids || []).map(i => map[i]).filter(Boolean).join(' · ');
-const day = ms => ms ? new Date(ms).toLocaleDateString('he-IL') : '';
-
-// השם שכל אחד בוחר לעצמו, לא השם מ-Google
-const savedName = () => localStorage.getItem('bait-name') || '';
-const keepName = n => localStorage.setItem('bait-name', n);
-const nameInput = v => h('input', { maxlength: 60, autocomplete: 'nickname', value: v || savedName() });
-
-let chipGroup = 0;
-function chips(opts, selected, onchange, single) {
-  const name = 'chips' + ++chipGroup;
-  return h('div', { class: 'chips' }, Object.entries(opts).map(([id, text]) => h('label', { class: 'chip' },
-    h('input', { type: single ? 'radio' : 'checkbox', name, checked: selected.includes(id), onchange: e => {
-      if (single) selected.splice(0, selected.length, id);
-      else if (e.target.checked) selected.push(id);
-      else selected.splice(selected.indexOf(id), 1);
-      onchange?.();
-    } }), h('span', {}, text))));
-}
-
-const ERRORS = { 'auth/invalid-credential': 'האימייל או הסיסמה לא נכונים.', 'auth/email-already-in-use': 'כבר יש חשבון עם האימייל הזה. אפשר להיכנס.', 'auth/weak-password': 'הסיסמה צריכה לפחות 6 תווים.', 'auth/missing-password': 'צריך לכתוב סיסמה.', 'auth/missing-email': 'צריך לכתוב אימייל.', 'auth/invalid-email': 'כתובת האימייל לא תקינה.', 'auth/popup-closed-by-user': 'החלון נסגר לפני שהכניסה הושלמה.', 'permission-denied': 'אין הרשאה לפעולה הזאת.' };
-
-// מריץ פעולה, נועל את הכפתור ומציג שגיאה מובנת
-async function run(button, err, fn) {
-  button.disabled = true; err.textContent = ''; busy++;
-  try { await fn(); } catch (e) {
-    console.error(e);
-    err.textContent = ERRORS[e.code] || 'משהו לא הסתדר. אפשר לנסות שוב.';
-  } finally { busy--; button.disabled = false; }
-}
-
 // כניסה של חבר רשום. מחזיר true אם הצליחה
 const member = () => !!user && !user.guest;
 function login() {
@@ -285,20 +240,6 @@ async function talk(id) {
     } }, field('מה עולה בך?', body), field('איך לקרוא לך?', name), guestHint(), err, send)];
 }
 
-// שורה שמתחילה ב"- " או "* " היא פריט ברשימה, ו-**מילים** מודגשות
-const bold = s => s.split(/\*\*(.+?)\*\*/).map((x, i) => i % 2 ? h('b', {}, x) : x);
-function rich(text) {
-  const out = [];
-  let ul = null;
-  for (const line of text.split('\n').map(x => x.trim()).filter(Boolean)) {
-    const item = line.match(/^[-*•]\s+(.+)/);
-    if (!item) { ul = null; out.push(h('p', {}, bold(line))); continue; }
-    if (!ul) out.push(ul = h('ul', {}));
-    ul.append(h('li', {}, bold(item[1])));
-  }
-  return out;
-}
-
 const about = () => [h('h1', {}, C.pages.about), h('p', {}, lnk(C.pages.introAgain, '#/intro', '')), Object.values(C.about).filter(a => a.p1 || a.p2).map((a, i) => h('details', { open: i === 0 }, h('summary', {}, a.t),
   h('div', {}, [a.p1, a.p2].filter(Boolean).flatMap(rich)))), h('div', { class: 'row' }, lnk(C.doors.salon.t, '#/salon', 'btn primary'))];
 
@@ -446,5 +387,5 @@ store.watch(u => {
   const changed = u?.uid !== user?.uid || u?.guest !== user?.guest;
   user = u;
   // לא מרעננים באמצע שליחה או כניסה, כדי לא לאבד טופס שמולא
-  if (first || (changed && !busy && !document.querySelector('dialog[open]'))) { first = false; render(); } else drawAccount();
+  if (first || (changed && !isBusy() && !document.querySelector('dialog[open]'))) { first = false; render(); } else drawAccount();
 });
