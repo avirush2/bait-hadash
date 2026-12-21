@@ -82,6 +82,22 @@ service cloud.firestore {
       allow delete: if isMe(resource.data.uid) || admin();
     }
 
+    // משוב והצטרפות: כל אחד שולח (גם אורח), רק מנהלים קוראים ומעדכנים
+    function validMessage(d) {
+      return d.keys().hasOnly(['uid','kind','body','name','contact','path','areas','spaces','time','other','status','note','createdAt'])
+        && d.keys().hasAll(['uid','kind','body','name','contact','path','areas','spaces','time','other','status','note','createdAt'])
+        && str(d.body, 0, 3000) && str(d.name, 0, 60) && str(d.contact, 0, 200) && str(d.path, 0, 200)
+        && lst(d.areas, 30) && lst(d.spaces, 12) && str(d.time, 0, 20) && str(d.other, 0, 1000)
+        && ((d.kind == 'feedback' && d.body.size() > 0) || (d.kind == 'join' && d.name.size() > 0 && d.contact.size() > 0))
+        && d.status == 'new' && d.note == '' && d.createdAt == request.time;
+    }
+    match /messages/{id} {
+      allow read, delete: if admin();
+      allow create: if signedIn() && isMe(request.resource.data.uid) && validMessage(request.resource.data);
+      allow update: if admin() && changed().hasOnly(['status','note'])
+        && request.resource.data.status in ['new','talked','progress'] && str(request.resource.data.note, 0, 1000);
+    }
+
     function validMeet(d) {
       return d.keys().hasOnly(['uid','name','contact','intent','format','size','times','place','spaces','question','status','updatedAt'])
         && d.keys().hasAll(['uid','name','contact','intent','format','size','times','place','spaces','question','status','updatedAt'])

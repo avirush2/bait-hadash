@@ -1,6 +1,7 @@
 import { C, GROUPS, DEFAULTS, applyTexts } from './content.js';
 import { store, demo } from './store.js';
 import { reactionIcon } from './icons.js';
+import { feedbackLine, joinPage, adminInbox } from './messages.js';
 import { h, btn, lnk, field, errorLine, label, day, keepName, nameInput, chips, run, isBusy, rich } from './ui.js';
 
 const $ = id => document.getElementById(id);
@@ -45,6 +46,13 @@ function login() {
 async function canPost() {
   if (user && (!user.guest || settings.guests)) return true;
   if (!settings.guests) return login();
+  return signInAsGuest();
+}
+
+// משוב והצטרפות אפשר לשלוח בלי הרשמה, גם כשהמתג לשיתוף אורחים סגור
+const ensureSignedIn = async () => !!user || signInAsGuest();
+
+async function signInAsGuest() {
   try {
     await store.guest();
     for (let i = 0; !user && i < 50; i++) await new Promise(r => setTimeout(r, 100));
@@ -72,7 +80,7 @@ function intro() {
 }
 
 const choose = () => [h('div', { class: 'center' }, h('p', {}, C.choose.invite), h('h1', {}, C.choose.title)),
-  h('div', { class: 'doors' }, Object.entries(C.doors).map(([id, d]) => h('a', { class: 'door', href: '#/' + id }, h('b', {}, d.t), h('span', {}, d.s)))),
+  h('div', { class: 'doors' }, Object.entries(C.doors).filter(([id]) => id !== 'join' || settings.join).map(([id, d]) => h('a', { class: 'door', href: '#/' + id }, h('b', {}, d.t), h('span', {}, d.s)))),
   h('div', { class: 'row center' }, lnk(C.pages.introAgain, '#/intro', ''))];
 
 async function meet(arg) {
@@ -276,8 +284,8 @@ function matches(m, all) {
 async function admin(tab = 'reports') {
   if (!member()) return needLogin();
   if (!user.admin) return [h('h1', {}, 'האזור הזה לצוות הבית')];
-  const tabs = { reports: 'דיווחים', content: 'שיתופים ותגובות', meets: 'מפגשים', texts: 'ניסוחים', site: 'הגדרות' };
-  const views = { reports: adminReports, content: adminContent, meets: adminMeets, texts: adminTexts, site: adminSite };
+  const tabs = { reports: 'דיווחים', inbox: 'פניות', content: 'שיתופים ותגובות', meets: 'מפגשים', texts: 'ניסוחים', site: 'הגדרות' };
+  const views = { reports: adminReports, inbox: adminInbox, content: adminContent, meets: adminMeets, texts: adminTexts, site: adminSite };
   if (!Object.hasOwn(views, tab)) tab = 'reports';
   return [h('h1', {}, 'ניהול'), h('div', { class: 'chips' }, Object.entries(tabs).map(([id, t]) => lnk(t, '#/admin/' + id, 'btn' + (id === tab ? ' primary' : '')))), await views[tab]()];
 }
@@ -343,13 +351,16 @@ function adminTexts() {
 const EMPTY = 'פסקה נוספת, לא חובה';
 
 function adminSite() {
-  const err = errorLine();
+  const err = errorLine(), joinErr = errorLine();
   return [h('div', { class: 'card' }, h('h3', {}, 'לשתף ולהגיב בלי הרשמה'), h('p', {}, settings.guests ? 'פתוח: כל מי שנכנס יכול לשתף ולהגיב.' : 'סגור: רק מי שנרשם יכול לשתף ולהגיב.'), err,
-    btn(settings.guests ? 'לסגור' : 'לפתוח', act(err, async () => { await store.setGuests(!settings.guests); settings.guests = !settings.guests; })))];
+    btn(settings.guests ? 'לסגור' : 'לפתוח', act(err, async () => { await store.setSite({ guests: !settings.guests }); settings.guests = !settings.guests; }))),
+    h('div', { class: 'card' }, h('h3', {}, 'הדלת "' + C.doors.join.t + '"'),
+      h('p', {}, settings.join ? 'פתוחה: מופיעה במסך הבחירה.' : 'סגורה: לא מופיעה במסך הבחירה. אפשר לראות את העמוד כאן:'), lnk('לעמוד ההצטרפות', '#/join', 'link'), joinErr,
+      btn(settings.join ? 'לסגור' : 'לפתוח', act(joinErr, async () => { await store.setSite({ join: !settings.join }); settings.join = !settings.join; })))];
 }
 
 /* ---------- ניווט ---------- */
-const routes = { intro, choose, meet, share, talk, about, mine, admin,
+const routes = { intro, choose, meet, share, talk, about, mine, admin, join: () => joinPage(ensureSignedIn),
   library: () => browse(C.pages.library, C.pages.librarySub, t => LIBRARY.includes(t)),
   salon: () => browse(C.pages.salon, C.pages.salonSub, t => !LIBRARY.includes(t), true) };
 
@@ -370,7 +381,8 @@ async function render() {
   try { out = await routes[page](...args); } catch (e) { console.error(e); out = [h('h1', {}, 'משהו לא נטען'), btn('לנסות שוב', render)]; }
   if (id !== renderId) return;
   current = page;
-  $('main').replaceChildren(...[out].flat(9).filter(Boolean));
+  const quietPage = ['intro', 'admin'].includes(page);
+  $('main').replaceChildren(...[out].flat(9).filter(Boolean), quietPage ? '' : feedbackLine(ensureSignedIn));
   drawNav(page); drawAccount();
   const heading = $('main').querySelector('h1, h3')?.textContent;
   document.title = heading && !['intro', 'choose'].includes(page) ? `${heading} · ${C.brand.name}` : C.brand.name;

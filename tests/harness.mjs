@@ -18,6 +18,9 @@ const js = async e => { const r = await cmd('Runtime.evaluate', { expression: `(
 const shot = async f => writeFileSync(path.join(here, f), Buffer.from((await cmd('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 await cmd('Runtime.enable'); await cmd('Page.enable');
 
+// בדיקה שנתקעת לא משאירה דפדפן נסתר שתופס את הפורט
+setTimeout(() => { console.log('TIMEOUT'); p.kill(); process.exit(2); }, 120000).unref();
+
 export { cmd, js, shot, W, errs };
 export const BASE = process.env.BASE || 'http://localhost:5173/';
-export async function finish() { console.log('ERRORS', errs); await cmd('Browser.close'); p.kill(); process.exit(errs.length ? 1 : 0); }
+export async function finish() { console.log('ERRORS', errs); await cmd('Browser.close'); p.kill(); process.exit(errs.length ? 1 : (process.exitCode || 0)); }

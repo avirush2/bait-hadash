@@ -18,8 +18,8 @@ function demoStore() {
     async guest() { enter({ uid: 'guest', guest: true }); },
     async enterDemo() { enter({ uid: 'demo', admin: true }); },
     async signOut() { enter(null); },
-    async settings() { return { guests: get('guests', true), texts: get('texts', {}) }; },
-    async setGuests(v) { set('guests', v); },
+    async settings() { return { guests: get('guests', true), join: get('join', false), texts: get('texts', {}) }; },
+    async setSite(patch) { for (const [k, v] of Object.entries(patch)) set(k, v); },
     async saveTexts(v) { set('texts', v); },
     async published() { return get('shares', []).filter(pub); },
     async share(id) { return get('shares', []).find(s => s.id === id) ?? null; },
@@ -32,6 +32,8 @@ function demoStore() {
     async review(k, id, status, note) { edit(k, id, () => ({ status, note })); },
     async remove(k, id) { del(k, id); },
     async report(d) { add('reports', d); },
+    async sendMessage(d) { add('messages', { ...d, status: 'new', note: '' }); },
+    async updateMessage(id, d) { edit('messages', id, () => d); },
     async reactions(shareId) { return get('reactions', []).filter(r => r.shareId === shareId); },
     async react(shareId, kind) { await this.unreact(shareId); set('reactions', [...get('reactions', []), { uid: me().uid, shareId, kind }]); },
     async unreact(shareId) { set('reactions', get('reactions', []).filter(r => !(r.shareId === shareId && r.uid === me().uid))); },
@@ -82,9 +84,10 @@ async function fireStore() {
     signOut: () => U.signOut(auth),
     async settings() {
       const [s, t] = await Promise.all(['site', 'texts'].map(id => F.getDoc(doc(db, 'settings', id))));
-      return { guests: s.data()?.guests ?? true, texts: t.data()?.values ?? {} };
+      return { guests: s.data()?.guests ?? true, join: s.data()?.join ?? false, texts: t.data()?.values ?? {} };
     },
-    setGuests: guests => F.setDoc(doc(db, 'settings', 'site'), { guests }),
+    // merge: כל מתג נשמר בלי למחוק את האחרים
+    setSite: patch => F.setDoc(doc(db, 'settings', 'site'), patch, { merge: true }),
     saveTexts: values => F.setDoc(doc(db, 'settings', 'texts'), { values }),
     published: () => rows(query(col(db, 'shares'), where('status', '==', 'published'), F.limit(300))),
     async share(id) {
@@ -103,6 +106,9 @@ async function fireStore() {
     reactions: shareId => rows(query(col(db, 'reactions'), where('shareId', '==', shareId))),
     react: (shareId, kind) => F.setDoc(doc(db, 'reactions', `${shareId}_${uid()}`), { uid: uid(), shareId, kind, createdAt: now() }),
     unreact: shareId => F.deleteDoc(doc(db, 'reactions', `${shareId}_${uid()}`)),
+    // משוב והצטרפות: נקראים רק בידי מנהלים
+    sendMessage: d => F.addDoc(col(db, 'messages'), { ...d, uid: uid(), status: 'new', note: '', createdAt: now() }),
+    updateMessage: (id, d) => F.updateDoc(doc(db, 'messages', id), d),
     report: d => F.setDoc(doc(db, 'reports', `${uid()}_${d.targetId}`), { ...d, uid: uid(), createdAt: now() }),
     async myMeet() { const s = await F.getDoc(doc(db, 'meets', uid())); return s.exists() ? s.data() : null; },
     saveMeet: d => F.setDoc(doc(db, 'meets', uid()), { ...d, uid: uid(), status: 'new', updatedAt: now() }),
