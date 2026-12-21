@@ -70,6 +70,18 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
     }
 
+    // תגובה בלי מילים: אחת לכל אדם על כל שיתוף. הסוגים חייבים להתאים ל-reactions ב-content.js
+    match /reactions/{id} {
+      allow read: if true;
+      allow create, update: if canPost() && isMe(request.resource.data.uid)
+        && id == request.resource.data.shareId + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid','shareId','kind','createdAt'])
+        && request.resource.data.kind in ['inspired','thanks','relate','ponder','challenge']
+        && str(request.resource.data.shareId, 1, 60) && request.resource.data.createdAt == request.time
+        && get(/databases/$(db)/documents/shares/$(request.resource.data.shareId)).data.status == 'published';
+      allow delete: if isMe(resource.data.uid) || admin();
+    }
+
     function validMeet(d) {
       return d.keys().hasOnly(['uid','name','contact','intent','format','size','times','place','spaces','question','status','updatedAt'])
         && d.keys().hasAll(['uid','name','contact','intent','format','size','times','place','spaces','question','status','updatedAt'])

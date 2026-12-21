@@ -1,5 +1,6 @@
 import { C, GROUPS, DEFAULTS, applyTexts } from './content.js';
 import { store, demo } from './store.js';
+import { reactionIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
 const LIBRARY = ['knowledge', 'source'];
@@ -103,17 +104,21 @@ function intro() {
   // מסך לכל תנועה. ירידת שורה בטקסט היא נשימה: השורה הבאה עולה אחרי רגע
   const screens = [t.a1, t.a2, t.a3, t.b1].map(x => x.split('\n').map(l => l.trim()).filter(Boolean));
   const finish = () => { localStorage.setItem('bait-seen', '1'); go('#/choose'); };
-  const show = i => box.replaceChildren(
+  let current = 0;
+  const next = () => current + 1 < screens.length ? show(current + 1) : finish();
+  const show = i => { current = i; box.replaceChildren(
     i === screens.length - 1 ? h('h1', {}, t.title) : '',
     h('div', { class: 'say', 'aria-live': 'polite' }, screens[i].map(x => h('p', {}, x))),
-    h('div', { class: 'row' }, btn('המשך', () => i + 1 < screens.length ? show(i + 1) : finish(), 'primary'), btn('דלג', finish, 'link')));
+    h('div', { class: 'row' }, btn('המשך', next, 'primary'), btn('דלג', finish, 'link'))); };
+  // נגיעה בכל מקום במסך ממשיכה, כדי שלא יצטרכו לחפש את הכפתור. הכפתורים עצמם מטפלים בלחיצה שלהם
+  box.addEventListener('click', e => { if (!e.target.closest('button, a')) next(); });
   show(0);
   return box;
 }
 
 const choose = () => [h('div', { class: 'center' }, h('p', {}, C.choose.invite), h('h1', {}, C.choose.title)),
   h('div', { class: 'doors' }, Object.entries(C.doors).map(([id, d]) => h('a', { class: 'door', href: '#/' + id }, h('b', {}, d.t), h('span', {}, d.s)))),
-  h('div', { class: 'row center' }, lnk('לראות שוב את הפתיחה', '#/intro', ''))];
+  h('div', { class: 'row center' }, lnk(C.pages.introAgain, '#/intro', ''))];
 
 async function meet(arg) {
   const saved = member() ? await store.myMeet() : null;
@@ -230,8 +235,8 @@ const shareCard = (s, ...extra) => h('article', { class: 'card' },
 
 async function browse(title, sub, keep, salonView) {
   const all = (await store.published()).filter(s => keep(s.type)).sort((a, b) => b.createdAt - a.createdAt);
-  const list = h('div', { 'aria-live': 'polite' }), pick = ['all'];
-  const card = s => shareCard(s, h('div', { class: 'row' }, salonView && lnk('לשיחה', '#/talk/' + s.id), reportBtn('shares', s.id)));
+  const list = h('div', { 'aria-live': 'polite', class: salonView ? 'excerpts' : null }), pick = ['all'];
+  const card = s => shareCard(s, h('div', { class: 'row' }, salonView && lnk(C.pages.readMore, '#/talk/' + s.id), reportBtn('shares', s.id)));
   const show = () => {
     const found = all.filter(s => pick[0] === 'all' || s.spaces.includes(pick[0]));
     list.replaceChildren(...(found.length ? found.map(card) : [h('div', { class: 'card' }, h('p', {}, C.pages.empty), lnk('לשתף', '#/share'))]));
@@ -242,12 +247,33 @@ async function browse(title, sub, keep, salonView) {
 
 const notFound = () => [h('h1', {}, 'זה כבר לא כאן'), lnk('לסלון', '#/salon')];
 
+// תגובות בלי מילים: אחת לכל אדם, אפשר להחליף או לבטל. המספרים מופיעים רק בשיחה, לא ברשימת הסלון
+async function reactionBar(shareId) {
+  const err = errorLine(), bar = h('div', { class: 'reactions' });
+  const draw = list => {
+    const mine = list.find(r => r.uid === user?.uid)?.kind;
+    bar.replaceChildren(...Object.entries(C.reactions).map(([kind, text]) => {
+      const count = list.filter(r => r.kind === kind).length;
+      const handleClick = e => run(e.currentTarget, err, async () => draw(await toggleReaction(shareId, kind, kind === mine)));
+      return h('button', { type: 'button', class: 'reaction', 'aria-pressed': String(kind === mine), onclick: handleClick },
+        reactionIcon(kind), text, count ? h('span', { class: 'count' }, count) : null);
+    }));
+  };
+  draw(await store.reactions(shareId));
+  return h('section', { class: 'react', 'aria-label': C.pages.react }, h('p', { class: 'hint' }, C.pages.react), bar, err);
+}
+
+async function toggleReaction(shareId, kind, isMine) {
+  if (await canPost()) await (isMine ? store.unreact(shareId) : store.react(shareId, kind));
+  return store.reactions(shareId);
+}
+
 async function talk(id) {
   const s = id && await store.share(id);
   if (!s || s.status !== 'published') return notFound();
   const list = (await store.comments(id)).sort((a, b) => a.createdAt - b.createdAt);
   const err = errorLine(), name = nameInput(), body = h('textarea', { maxlength: 3000 }), send = h('button', { class: 'primary' }, 'לשלוח');
-  return [lnk('לסלון', '#/salon', ''), shareCard(s, h('div', { class: 'row' }, lnk('להיפגש סביב זה', '#/meet/' + id), reportBtn('shares', id))),
+  return [lnk('לסלון', '#/salon', ''), shareCard(s, h('div', { class: 'row' }, lnk('להיפגש סביב זה', '#/meet/' + id), reportBtn('shares', id))), await reactionBar(id),
     h('h2', {}, list.length ? 'השיחה' : 'עוד אין תגובות'),
     list.map(c => { const e1 = errorLine(); return h('div', { class: 'comment' }, h('b', {}, c.name), h('span', { class: 'hint' }, ' · ' + day(c.createdAt)), h('div', { class: 'body' }, c.body),
       user?.uid === c.uid ? btn('למחוק', e => confirm('למחוק את התגובה?') && run(e.currentTarget, e1, async () => { await store.remove('comments', c.id); render(); }), 'link small') : reportBtn('comments', c.id), e1); }),
@@ -273,7 +299,7 @@ function rich(text) {
   return out;
 }
 
-const about = () => [h('h1', {}, C.pages.about), Object.values(C.about).filter(a => a.p1 || a.p2).map((a, i) => h('details', { open: i === 0 }, h('summary', {}, a.t),
+const about = () => [h('h1', {}, C.pages.about), h('p', {}, lnk(C.pages.introAgain, '#/intro', '')), Object.values(C.about).filter(a => a.p1 || a.p2).map((a, i) => h('details', { open: i === 0 }, h('summary', {}, a.t),
   h('div', {}, [a.p1, a.p2].filter(Boolean).flatMap(rich)))), h('div', { class: 'row' }, lnk(C.doors.salon.t, '#/salon', 'btn primary'))];
 
 const needLogin = () => [h('h1', {}, 'צריך להיכנס'), btn('כניסה', async () => { if (await login()) render(); }, 'primary')];

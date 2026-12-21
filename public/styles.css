@@ -20,7 +20,7 @@ button:hover,.btn:hover{border-color:var(--green)}
 .primary{background:var(--green);border-color:var(--green);color:#fff}.primary:hover{background:#2F4A3A}
 .link{background:none;border:0;text-decoration:underline;padding:6px 10px;color:var(--green)}
 :focus-visible{outline:3px solid var(--rose);outline-offset:2px}
-.intro{min-height:60vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.intro{min-height:60vh;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
 .intro .say{font-size:clamp(22px,4vw,28px);line-height:1.6;max-width:26em}
 .say p,.intro h1,.intro .row{animation:rise 1.8s both}
 .say p:nth-child(2){animation-delay:1.5s}.say p:nth-child(n+3){animation-delay:2.8s}
@@ -54,6 +54,10 @@ dialog::backdrop{background:#26382E80}dialog form button{width:100%;margin-top:6
 @media(max-width:600px){main{padding:26px 18px 50px}nav{justify-content:space-between;gap:0;padding:6px 4px}nav a{padding:7px 9px;font-size:15px}header{padding:8px 14px}.brand small{font-size:12.5px}#account>*{padding:8px 14px;font-size:16px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 .comment{border-inline-start:3px solid #D3C9B0;padding:4px 16px;margin:18px 0;overflow-wrap:anywhere}.comment .body{white-space:pre-wrap}
+.excerpts .body{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.react{margin:6px 0 10px}.react .hint{margin:0 0 6px}.reactions{display:flex;flex-wrap:wrap;gap:8px}
+.reaction{min-height:40px;padding:6px 16px;font-size:16px;display:inline-flex;align-items:center;gap:7px}.reaction .icon{display:inline-flex;color:var(--green)}.reaction[aria-pressed=true] .icon{color:#fff}.reaction[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+.reaction .count{margin-inline-start:8px;font-size:14px;opacity:.85}
 .small{font-size:15px;min-height:36px;padding:4px 8px}.card>.row{margin-top:10px}
 .edit textarea{min-height:52px;margin:6px 0}.edit summary{font-size:22px}
 .question{font-size:clamp(23px,4.5vw,28px);line-height:1.35;margin:1.2em 0 .6em}
