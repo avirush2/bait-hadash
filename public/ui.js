@@ -62,3 +62,28 @@ export function rich(text) {
   }
   return out;
 }
+
+// טיוטה שנשמרת בדפדפן בזמן הכתיבה, כדי שמעבר לעמוד אחר או רענון לא ימחקו אותה.
+// fields: שדות טקסט, picks: מערכים של בחירות (צ'יפים). קוראים לה לפני שבונים את הצ'יפים.
+const DRAFT_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
+export function keepDraft(key, fields, picks = {}) {
+  const storageKey = 'bait-draft-' + key;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch { saved = null; }
+  const fresh = saved && Date.now() - saved.savedAt < DRAFT_MAX_AGE;
+  if (fresh) {
+    for (const [k, el] of Object.entries(fields)) if (typeof saved.fields?.[k] === 'string') el.value = saved.fields[k];
+    for (const [k, list] of Object.entries(picks)) if (Array.isArray(saved.picks?.[k])) list.splice(0, list.length, ...saved.picks[k]);
+  }
+  const save = () => {
+    const values = Object.fromEntries(Object.entries(fields).map(([k, el]) => [k, el.value]));
+    const empty = Object.values(values).every(v => !v.trim()) && Object.values(picks).every(list => !list.length);
+    if (empty) localStorage.removeItem(storageKey);
+    else localStorage.setItem(storageKey, JSON.stringify({ savedAt: Date.now(), fields: values, picks }));
+  };
+  return {
+    save,
+    clear: () => localStorage.removeItem(storageKey),
+    note: () => fresh ? h('p', { class: 'hint draft-note' }, 'המשכת מאיפה שעצרת. מה שכותבים כאן נשמר בדפדפן הזה עד השליחה.') : null,
+  };
+}

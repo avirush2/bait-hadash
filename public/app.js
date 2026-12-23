@@ -2,7 +2,7 @@ import { C, GROUPS, DEFAULTS, applyTexts } from './content.js';
 import { store, demo } from './store.js';
 import { reactionIcon } from './icons.js';
 import { feedbackLine, joinPage, adminInbox } from './messages.js';
-import { h, btn, lnk, field, errorLine, label, day, keepName, nameInput, chips, run, isBusy, rich } from './ui.js';
+import { h, btn, lnk, field, errorLine, label, day, keepName, nameInput, chips, run, isBusy, rich, keepDraft } from './ui.js';
 
 const $ = id => document.getElementById(id);
 const LIBRARY = ['knowledge', 'source'];
@@ -158,7 +158,8 @@ async function share(type, editId) {
   const link = h('input', { type: 'url', dir: 'ltr', maxlength: 500, placeholder: 'https://', value: old?.link || '' });
   const paid = h('input', { type: 'checkbox', checked: !!old?.paid });
   const send = h('button', { class: 'primary' }, old ? 'לשמור' : 'לפרסם');
-  return h('form', { novalidate: true, onsubmit: e => {
+  const draft = keepDraft(old ? 'edit-' + old.id : 'share-' + type, { title, body, link }, { spaces });
+  return h('form', { novalidate: true, oninput: draft.save, onchange: draft.save, onsubmit: e => {
     e.preventDefault();
     const d = { type, spaces, paid: paid.checked, name: name.value.trim(), title: title.value.trim(), body: body.value.trim(), link: link.value.trim() };
     if (!d.name || !d.title || !d.body) { err.textContent = 'צריך שם, כותרת וכמה מילים.'; return; }
@@ -166,11 +167,12 @@ async function share(type, editId) {
     run(send, err, async () => {
       if (!await canPost()) return;
       keepName(d.name);
-      if (old) { await store.editShare(old, d); return go('#/mine'); }
+      if (old) { await store.editShare(old, d); draft.clear(); return go('#/mine'); }
       const id = await store.addShare(d);
+      draft.clear();
       go(LIBRARY.includes(type) ? '#/library' : '#/talk/' + id);
     });
-  } }, h('h1', {}, C.types[type].t), h('p', {}, C.types[type].s), old?.note ? h('div', { class: 'card' }, h('b', {}, 'הזמנה לדבר: '), old.note) : null,
+  } }, h('h1', {}, C.types[type].t), h('p', {}, C.types[type].s), draft.note(), old?.note ? h('div', { class: 'card' }, h('b', {}, 'הזמנה לדבר: '), old.note) : null,
   field('כותרת', title), field('במילים שלך', body),
   type !== 'dream' && type !== 'heart' && field('קישור (לא חובה)', link),
   type === 'invite' && h('div', { class: 'chips' }, h('label', { class: 'chip' }, paid, h('span', {}, 'כרוך בתשלום'))),
@@ -236,15 +238,16 @@ async function talk(id) {
   if (!s || s.status !== 'published') return notFound();
   const list = (await store.comments(id)).sort((a, b) => a.createdAt - b.createdAt);
   const err = errorLine(), name = nameInput(), body = h('textarea', { maxlength: 3000 }), send = h('button', { class: 'primary' }, 'לשלוח');
+  const draft = keepDraft('talk-' + id, { body });
   return [lnk('לסלון', '#/salon', ''), shareCard(s, h('div', { class: 'row' }, lnk('להיפגש סביב זה', '#/meet/' + id), reportBtn('shares', id))), await reactionBar(id),
     h('h2', {}, list.length ? 'השיחה' : 'עוד אין תגובות'),
     list.map(c => { const e1 = errorLine(); return h('div', { class: 'comment' }, h('b', {}, c.name), h('span', { class: 'hint' }, ' · ' + day(c.createdAt)), h('div', { class: 'body' }, c.body),
       user?.uid === c.uid ? btn('למחוק', e => confirm('למחוק את התגובה?') && run(e.currentTarget, e1, async () => { await store.remove('comments', c.id); render(); }), 'link small') : reportBtn('comments', c.id), e1); }),
-    h('form', { novalidate: true, onsubmit: e => {
+    h('form', { novalidate: true, oninput: draft.save, onsubmit: e => {
       e.preventDefault();
       const d = { shareId: id, name: name.value.trim(), body: body.value.trim() };
       if (!d.name || !d.body) { err.textContent = 'צריך שם וכמה מילים.'; return; }
-      run(send, err, async () => { if (!await canPost()) return; keepName(d.name); await store.addComment(d); render(); });
+      run(send, err, async () => { if (!await canPost()) return; keepName(d.name); await store.addComment(d); draft.clear(); render(); });
     } }, field('מה עולה בך?', body), field('איך לקרוא לך?', name), guestHint(), err, send)];
 }
 
@@ -370,7 +373,8 @@ function drawAccount() {
 function drawBrand() { $('brandName').textContent = C.brand.name; $('brandLine').textContent = C.brand.line; }
 function drawNav(page) {
   $('nav').hidden = page === 'intro';
-  $('nav').replaceChildren(...Object.entries(C.nav).map(([p, t]) => h('a', { href: '#/' + p, 'aria-current': (p === page || (p === 'salon' && page === 'talk')) && 'page' }, t)));
+  // הלשונית "להצטרף" מופיעה יחד עם הדלת, כשהמתג בניהול פתוח
+  $('nav').replaceChildren(...Object.entries(C.nav).filter(([p]) => p !== 'join' || settings.join).map(([p, t]) => h('a', { href: '#/' + p, 'aria-current': (p === page || (p === 'salon' && page === 'talk')) && 'page' }, t)));
 }
 
 async function render() {

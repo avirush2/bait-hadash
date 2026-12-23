@@ -63,3 +63,4 @@ dialog::backdrop{background:#26382E80}dialog form button{width:100%;margin-top:6
 .small{font-size:15px;min-height:36px;padding:4px 8px}.card>.row{margin-top:10px}
 .edit textarea{min-height:52px;margin:6px 0}.edit summary{font-size:22px}
 .question{font-size:clamp(23px,4.5vw,28px);line-height:1.35;margin:1.2em 0 .6em}
+@media(max-width:380px){nav a{padding:7px 5px;font-size:14px}}
